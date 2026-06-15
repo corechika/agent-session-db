@@ -5,6 +5,7 @@ description = "Local Codex session indexing and search CUI."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "duckdb>=1.5.3",
     "typer>=0.12",
 ]
 

@@ -141,3 +141,112 @@ Begin the implementation phase in a separate change by updating dependencies and
 
 - This commit is intentionally limited to the documentation checkpoint.
 - The next implementation agent should re-check `AGENTS.md`, this run note, current `git status`, and the relevant storage/indexer/search/export code before editing files.
+
+---
+
+## Implementation Update 2026-06-15
+
+### Changes
+
+- Added DuckDB as a runtime dependency with `uv add duckdb`.
+- Replaced the SQLite storage backend with a DuckDB catalog at the default `sessions.duckdb` path.
+- Kept DuckDB persistence to metadata/source/features and a redacted `session_search` table.
+- Removed persistent payload/detail tables from the schema: no `events`, `tool_calls`, `commands`, `raw_json`, or `fts_entries` tables.
+- Updated `get_session_bundle` so events, tool calls, commands, and parse warnings are reconstructed by reparsing the JSONL source path stored in metadata.
+- Updated CLI help/default path and doctor output for DuckDB/search entries.
+- Added tests proving payload tables are absent and export/bundle details come from JSONL after indexing.
+
+### Red/Green Evidence
+
+- Red: `uv run pytest -q tests/test_index_search_export.py tests/test_cli.py`
+  - Result before implementation: 3 failed, 4 passed.
+  - Expected failures covered SQLite catalog syntax, stored command rows, and `.sqlite3` CLI help.
+- Green: `uv run pytest -q tests/test_index_search_export.py tests/test_cli.py`
+  - Result after implementation: 7 passed.
+
+### Verification
+
+- `uv run pytest -q` -> 12 passed.
+- `uv run ruff check .` -> All checks passed.
+- `git diff --check` -> passed.
+
+### Current State
+
+- README is intentionally unchanged and still needs the separate documentation pass described earlier.
+- No commit was made because the implementation request explicitly said not to commit.
+
+---
+
+## README Update 2026-06-15
+
+### Changes
+
+- Updated `README.md` for the DuckDB/jsonl-backed implementation.
+- Replaced SQLite, SQLite FTS5, and `.sqlite3` wording with DuckDB catalog and `.duckdb` examples.
+- Documented that the default catalog path is `~/.codex-session-db/sessions.duckdb`.
+- Clarified that DuckDB stores metadata, source-file fingerprints, derived feature flags, and redacted indexed search text only.
+- Clarified that detailed events, tool calls, and commands are not persisted as DuckDB tables; `show` and `export` re-read source JSONL.
+- Updated doctor, search, privacy, and development smoke command wording.
+
+### Verification
+
+- README documentation update is complete for this pass and ready for coordinator review.
+- `git diff --check` -> passed for the README/run-note documentation pass.
+- Final full verification will be run by the coordinator after review.
+
+### Current State
+
+- Source, tests, `pyproject.toml`, and `uv.lock` were intentionally left untouched in this documentation pass.
+- Existing implementation changes from another agent remain present in the worktree.
+- README now reflects the current DuckDB/jsonl-backed design.
+- Documentation update status: ready for review; final verification remains with the coordinator.
+
+### Next Step
+
+- Coordinator should review the README wording and run final verification for the full migration change set.
+
+---
+
+## Review Follow-up 2026-06-15
+
+### Findings Addressed
+
+- Multi-term search initially regressed to a literal substring match, so `pytest failed` did not match a session containing both terms separately.
+- `get_session_bundle` initially reparsed JSONL for details but still returned stale DuckDB summary fields for `first_user_request` and `final_answer`.
+
+### Changes
+
+- Updated search to split the query into terms and require each term to match the redacted search document while preserving metadata filters.
+- Updated `get_session_bundle` to use reparsed JSONL summary fields for display/export while preserving the stored lookup `id` and `source_path`.
+- Added regression tests for non-adjacent multi-term search and JSONL-authoritative summary fields.
+
+### Verification
+
+- Fix worker red test: `uv run pytest -q tests/test_index_search_export.py` failed before the fix because `pytest failed` returned no matches and JSONL-edited summary fields were stale.
+- Fix worker green test: `uv run pytest -q tests/test_index_search_export.py` -> 7 passed.
+- Fix worker full test: `uv run pytest -q` -> 14 passed.
+- Fix worker lint: `uv run ruff check .` -> All checks passed.
+- Fix worker whitespace: `git diff --check` -> passed.
+
+### Current State
+
+- The reviewer blockers have code and test coverage in the worktree.
+- Final coordinator verification passed; commit remains.
+
+---
+
+## Final Verification 2026-06-15
+
+### Commands
+
+- `uv run pytest -q` -> 14 passed.
+- `uv run ruff check .` -> All checks passed.
+- `git diff --check` -> passed.
+- `git diff --cached --check` -> passed.
+- `uv run codex-session --db /tmp/codex-session-fixture-duckdb-smoke.duckdb index --source tests/fixtures` -> indexed 2 files, skipped 0, sessions 2; emitted the expected malformed fixture warning.
+- `uv run codex-session --db /tmp/codex-session-fixture-duckdb-smoke.duckdb search "pytest failed" --json` -> returned `session-1`.
+
+### Current State
+
+- DuckDB migration, JSONL-backed detail loading, README updates, and regression tests are ready to commit.
+- Existing SQLite database import/migration is not implemented; users can build a new DuckDB catalog by re-running `index`.
