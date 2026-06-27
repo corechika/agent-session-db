@@ -35,6 +35,17 @@ uv run codex-session index --incremental
 uv run codex-session search "pytest failed"
 ```
 
+To install the command so it can be run without the `uv run` prefix, install
+this repository as an editable uv tool:
+
+```bash
+uv tool install --editable /path/to/agent_session_db
+codex-session doctor
+```
+
+With `--editable`, changes made in this repository are reflected by the
+installed `codex-session` command without reinstalling.
+
 Use a temporary or alternate DB with `--db`:
 
 ```bash
