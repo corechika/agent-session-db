@@ -1,4 +1,4 @@
-"""Index Codex session JSONL files into SQLite."""
+"""Index Codex session JSONL files into local storage."""
 
 from __future__ import annotations
 

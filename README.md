@@ -5,14 +5,20 @@ Local CUI tooling for indexing, searching, and exporting Codex session logs.
 ## What It Does
 
 `codex-session` reads local Codex JSONL session logs, stores redacted searchable
-records in SQLite, and exports compact Markdown packets for later review.
+metadata in a DuckDB catalog, and exports compact Markdown packets for later
+review. Source JSONL files remain authoritative for detailed events, tool calls,
+and commands; `show` and `export` re-read the source file instead of loading
+those details from DuckDB tables.
 
 It is local-only by default:
 
 - Source logs: `~/.codex/sessions/**/*.jsonl`
-- Search DB: `~/.codex-session-db/sessions.sqlite3`
+- Catalog: `~/.codex-session-db/sessions.duckdb`
 - No network calls are made by the tool itself.
-- Stored and displayed data is redacted before persistence/output.
+- The catalog stores metadata, source-file fingerprints, derived feature flags,
+  and redacted search text only.
+- Stored search text and displayed output are redacted before
+  persistence/output.
 
 ## Requirements
 
@@ -29,10 +35,21 @@ uv run codex-session index --incremental
 uv run codex-session search "pytest failed"
 ```
 
+To install the command so it can be run without the `uv run` prefix, install
+this repository as an editable uv tool:
+
+```bash
+uv tool install --editable /path/to/agent_session_db
+codex-session doctor
+```
+
+With `--editable`, changes made in this repository are reflected by the
+installed `codex-session` command without reinstalling.
+
 Use a temporary or alternate DB with `--db`:
 
 ```bash
-uv run codex-session --db /tmp/codex-sessions.sqlite3 index --source ~/.codex/sessions
+uv run codex-session --db /tmp/codex-sessions.duckdb index --source ~/.codex/sessions
 ```
 
 ## Commands
@@ -43,8 +60,8 @@ uv run codex-session --db /tmp/codex-sessions.sqlite3 index --source ~/.codex/se
 uv run codex-session doctor
 ```
 
-Shows the Codex sessions directory, database path, schema version, and indexed
-counts.
+Shows the Codex sessions directory, DuckDB catalog path, schema version, source
+file count, indexed session count, and search entry count.
 
 ### Index Sessions
 
@@ -68,7 +85,7 @@ uv run codex-session search "apply_patch" --repo /Users/yamashiro/source/agent_s
 uv run codex-session search "verification" --json
 ```
 
-Search uses SQLite FTS5 plus optional metadata filters:
+Search uses DuckDB over redacted indexed text plus optional metadata filters:
 
 - `--repo PATH`
 - `--cwd PATH`
@@ -107,7 +124,9 @@ printed, the tool redacts common sensitive patterns such as:
 - mapping values whose keys include `token`, `password`, `secret`, or `api_key`
 
 Because Codex logs can contain local file content and command output, treat the
-SQLite database and exported Markdown as sensitive local artifacts.
+source JSONL files, DuckDB catalog, and exported Markdown as sensitive local
+artifacts. Redaction is applied before persistence and output, but metadata and
+search excerpts can still include local context.
 
 ## Development
 
@@ -122,7 +141,7 @@ git diff --check
 Useful smoke test with fixture data:
 
 ```bash
-uv run codex-session --db /tmp/codex-session-fixture.sqlite3 index --source tests/fixtures
-uv run codex-session --db /tmp/codex-session-fixture.sqlite3 search "pytest" --json
-uv run codex-session --db /tmp/codex-session-fixture.sqlite3 export session-1 --format review-md
+uv run codex-session --db /tmp/codex-session-fixture.duckdb index --source tests/fixtures
+uv run codex-session --db /tmp/codex-session-fixture.duckdb search "pytest" --json
+uv run codex-session --db /tmp/codex-session-fixture.duckdb export session-1 --format review-md
 ```

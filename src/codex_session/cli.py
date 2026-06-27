@@ -18,7 +18,7 @@ from codex_session.storage import (
     search_sessions,
 )
 
-DEFAULT_DB = Path("~/.codex-session-db/sessions.sqlite3")
+DEFAULT_DB = Path("~/.codex-session-db/sessions.duckdb")
 DEFAULT_SOURCE = Path("~/.codex/sessions")
 
 app = typer.Typer(no_args_is_help=True)
@@ -29,7 +29,7 @@ def main(
     ctx: typer.Context,
     db: Annotated[
         Path,
-        typer.Option("--db", help="SQLite database path."),
+        typer.Option("--db", help="DuckDB database path."),
     ] = DEFAULT_DB,
 ) -> None:
     """Configure shared CLI options."""
@@ -49,7 +49,7 @@ def doctor(ctx: typer.Context) -> None:
     typer.echo(f"Schema version: {stats['schema_version']}")
     typer.echo(f"Source files: {stats['source_files']}")
     typer.echo(f"Sessions: {stats['sessions']}")
-    typer.echo(f"Events: {stats['events']}")
+    typer.echo(f"Search entries: {stats['search_entries']}")
 
 
 @app.command("index")
